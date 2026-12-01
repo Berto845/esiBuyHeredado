@@ -18,6 +18,7 @@ import { CategoriaOpcion } from '../../types/categoria';
 
 import { PATRON_NOMBRE, PATRON_APELLIDOS, mayorDeEdad } from '../../utils/usuario.validators';
 import { mensajeErrorImagenServidor, validarImagenSeleccionada } from '../../utils/imagen-subida';
+import { mensajeContrasenaInsegura } from '../../utils/error-contrasena';
 
 import {
   REQUISITOS_CONTRASENA,
@@ -265,8 +266,12 @@ export class Registro implements OnInit {
 
     const errorImagen = mensajeErrorImagenServidor(err);
 
+    const errorContrasena = mensajeContrasenaInsegura(err);
+
     if (errorImagen) {
       this.error = errorImagen;
+    } else if (errorContrasena) {
+      this.error = errorContrasena;
     } else if (err.status === 400 || err.status === 409) {
       this.error = 'No se ha podido completar el registro. Comprueba los datos introducidos.';
     } else if (err.status === 0) {
