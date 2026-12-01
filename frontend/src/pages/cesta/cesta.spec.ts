@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { URL_API } from '../../services/comunes/api.config';
+import { URL_API, URL_BACKEND } from '../../services/comunes/api.config';
 import { CestaRespuesta } from '../../services/tienda/cesta.service';
 import { Cesta } from './cesta';
 
@@ -28,7 +28,7 @@ describe('Cesta', () => {
 
   afterEach(() => http.verify());
 
-  function respuestaCesta(stockDisponible: number): CestaRespuesta {
+  function respuestaCesta(stockDisponible: number, imagen: string | null = null): CestaRespuesta {
     return {
       numeroArticulos: 1,
       tiendas: [
@@ -40,7 +40,7 @@ describe('Cesta', () => {
             {
               productoId: 'producto-1',
               nombre: 'Teclado',
-              imagen: null,
+              imagen,
               precioUnitario: 10,
               descuentoAplicado: 0,
               cantidad: 1,
@@ -56,11 +56,18 @@ describe('Cesta', () => {
     };
   }
 
-  function cargarCesta(stockDisponible: number): void {
+  function cargarCesta(stockDisponible: number, imagen: string | null = null): void {
     fixture.detectChanges();
-    http.expectOne(URL_CESTA).flush(respuestaCesta(stockDisponible));
+    http.expectOne(URL_CESTA).flush(respuestaCesta(stockDisponible, imagen));
     fixture.detectChanges();
   }
+
+  it('resuelve la ruta relativa de la imagen contra el backend', () => {
+    cargarCesta(5, '/imagenes/productos/teclado.jpg');
+
+    const imagen = (fixture.nativeElement as HTMLElement).querySelector('.linea-imagen') as HTMLImageElement;
+    expect(imagen.getAttribute('src')).toBe(`${URL_BACKEND}/imagenes/productos/teclado.jpg`);
+  });
 
   it('bloquea la compra y ofrece quitar un artículo agotado', () => {
     cargarCesta(0);

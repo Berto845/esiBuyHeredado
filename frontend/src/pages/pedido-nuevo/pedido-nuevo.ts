@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 
 import { PasosCompra } from '../../components/pasos-compra/pasos-compra';
+import { urlImagenProducto } from '../../services/comunes/api.config';
 import { CestaRespuesta, CestaService } from '../../services/tienda/cesta.service';
 import { OpcionesPedido, OpcionPedido, PedidoRespuesta, PedidoService } from '../../services/tienda/pedido.service';
 import { urlDelLogo } from '../../services/identidad/metodo-pago.service';
@@ -29,6 +30,8 @@ export class PedidoNuevo implements OnInit {
   private readonly cestaService = inject(CestaService);
   private readonly pedidoService = inject(PedidoService);
   private readonly idPedido = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
+
+  readonly urlImagen = urlImagenProducto;
 
   cesta = signal<CestaRespuesta>(CESTA_VACIA);
   opciones = signal<OpcionesPedido>(OPCIONES_VACIAS);
