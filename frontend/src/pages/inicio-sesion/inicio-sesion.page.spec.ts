@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { NgForm } from '@angular/forms';
 import { provideRouter } from '@angular/router';
 import QRCode from 'qrcode';
 import { of, throwError } from 'rxjs';
@@ -358,5 +359,50 @@ describe('InicioSesionPage', () => {
     expect(pagina.procesoMfa?.estado).toBe('TERCER_FACTOR_PENDIENTE');
     expect(fixture.nativeElement.querySelector('#codigo-tercer-factor')).not.toBeNull();
     expect(guardarSesion).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      segundos: 450,
+      esperado: 'Demasiados intentos. Inténtalo de nuevo en 7 minutos y 30 segundos',
+    },
+    {
+      segundos: 120,
+      esperado: 'Demasiados intentos. Inténtalo de nuevo en 2 minutos',
+    },
+    {
+      segundos: 30,
+      esperado: 'Demasiados intentos. Inténtalo de nuevo en 30 segundos',
+    },
+  ])('muestra el bloqueo progresivo de $segundos segundos de forma legible', ({ segundos, esperado }) => {
+    const iniciarMfa = vi.fn().mockReturnValue(throwError(() =>
+      new HttpErrorResponse({
+        status: 429,
+        error: {
+          estado: 429,
+          mensaje: `Demasiados intentos. Inténtalo de nuevo en ${segundos} segundos`,
+        },
+      })
+    ));
+
+    TestBed.configureTestingModule({
+      imports: [InicioSesionPage],
+      providers: [
+        provideRouter([]),
+        { provide: AutenticacionService, useValue: { iniciarMfa } },
+        { provide: SesionService, useValue: {} },
+      ],
+    });
+
+    const pagina = TestBed.createComponent(InicioSesionPage).componentInstance;
+    pagina.correo = 'cliente@esibuy.es';
+    pagina.contrasena = 'Clave-Segura-1!';
+
+    pagina.iniciarSesion({
+      invalid: false,
+      control: { markAllAsTouched: vi.fn() },
+    } as unknown as NgForm);
+
+    expect(pagina.mensajeError).toBe(esperado);
   });
 });

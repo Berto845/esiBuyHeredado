@@ -20,6 +20,17 @@ import {
   TipoLimiteEnvioCodigo
 } from '../../types/autenticacion-mfa';
 import { RolUsuario } from '../../types/usuario';
+import { mensajeConTiempoLegible } from '../../utils/tiempo-espera';
+
+/**
+ * Mensaje de un bloqueo (429) para mostrar al usuario: el del servidor con el tiempo de espera
+ * en minutos cuando es posible, o el texto por defecto si el servidor no envía ninguno.
+ */
+function mensajeBloqueo(mensajeServidor: unknown, porDefecto: string): string {
+  return typeof mensajeServidor === 'string' && mensajeServidor
+    ? mensajeConTiempoLegible(mensajeServidor)
+    : porDefecto;
+}
 
 @Component({
   selector: 'app-inicio-sesion',
@@ -230,9 +241,9 @@ export class InicioSesionPage {
       }
 
       if (error.status === 429) {
-        this.mensajeError =
-          error.error?.mensaje ??
-          'Demasiados intentos. Inténtalo de nuevo más tarde.';
+        this.mensajeError = mensajeBloqueo(
+          error.error?.mensaje,
+          'Demasiados intentos. Inténtalo de nuevo más tarde.');
         return;
       }
 
@@ -341,8 +352,9 @@ export class InicioSesionPage {
             return this.mensajeLimiteEnvioCorreo(error);
           }
 
-          return error.error?.mensaje
-            ?? 'Has superado el número de intentos permitidos. Inténtalo más tarde.';
+          return mensajeBloqueo(
+            error.error?.mensaje,
+            'Has superado el número de intentos permitidos. Inténtalo más tarde.');
 
         case 503:
           return 'No se pudo enviar el correo. '
@@ -527,8 +539,9 @@ export class InicioSesionPage {
             + 'Inicia la autenticación de nuevo.';
 
         case 429:
-          return error.error?.mensaje
-            ?? ('Has superado el número de intentos '
+          return mensajeBloqueo(
+            error.error?.mensaje,
+            'Has superado el número de intentos '
             + 'permitidos. Espera unos minutos antes '
             + 'de volver a intentarlo.');
 
@@ -887,8 +900,9 @@ export class InicioSesionPage {
             + 'este código. Inicia sesión de nuevo.';
 
         case 429:
-          return error.error?.mensaje
-            ?? 'Has superado el número de intentos permitidos. Inténtalo más tarde.';
+          return mensajeBloqueo(
+            error.error?.mensaje,
+            'Has superado el número de intentos permitidos. Inténtalo más tarde.');
 
         case 0:
           return 'No se pudo conectar con el servidor.';

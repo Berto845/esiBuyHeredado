@@ -8,6 +8,7 @@ import { finalize } from 'rxjs';
 
 import { RecuperacionContrasenaService } from
   '../../services/identidad/recuperacion-contrasena.service';
+import { mensajeContrasenaInsegura } from '../../utils/error-contrasena';
 
 /**
  * HU-06: formulario público para restablecer contraseña.
@@ -164,6 +165,13 @@ export class RestablecerContrasenaPage implements OnInit {
   private gestionarError(error: unknown): void {
 
     if (error instanceof HttpErrorResponse) {
+
+      const errorContrasena = mensajeContrasenaInsegura(error);
+      if (errorContrasena) {
+        this.mensajeError =
+          'No se pudo restablecer la contraseña. ' + errorContrasena;
+        return;
+      }
 
       if (error.status === 400) {
         this.mensajeError =
