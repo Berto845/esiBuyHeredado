@@ -23,6 +23,7 @@ import { ListaProductos } from '../../types/lista-productos';
 import { ListaProductosService } from '../../services/tienda/lista-productos.service';
 import { ProductoDetalle, ProductoService } from '../../services/tienda/producto';
 import { CestaService } from '../../services/tienda/cesta.service';
+import { urlImagenProducto } from '../../services/comunes/api.config';
 import { NotificacionService } from '../../services/comunes/notificacion.service';
 import { ValoracionService } from '../../services/tienda/valoracion.service';
 import { ValoracionProducto } from '../../types/valoracion';
@@ -52,6 +53,8 @@ export class MisListas implements OnInit {
   private readonly cestaService = inject(CestaService);
   private readonly valoracionService = inject(ValoracionService);
   private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly urlImagen = urlImagenProducto;
 
   protected readonly listas = signal<ListaProductos[]>([]);
   protected readonly listaSeleccionada = signal<ListaProductos | null>(null);

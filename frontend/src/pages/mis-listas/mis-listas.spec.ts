@@ -5,7 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { URL_API } from '../../services/comunes/api.config';
+import { URL_API, URL_BACKEND } from '../../services/comunes/api.config';
 import { NotificacionService } from '../../services/comunes/notificacion.service';
 import { ProductoDetalle } from '../../services/tienda/producto';
 import { CestaService } from '../../services/tienda/cesta.service';
@@ -93,6 +93,8 @@ describe('MisListas', () => {
     cargarProducto();
 
     expect(elemento.querySelector('.saved-product-info h3')?.textContent).toContain(PRODUCTO.nombre);
+    const imagen = elemento.querySelector<HTMLImageElement>('.saved-product-image');
+    expect(imagen?.getAttribute('src')).toBe(`${URL_BACKEND}/imagenes/productos/producto.jpg`);
     expect(elemento.textContent).toContain('Descripción de prueba');
     expect(elemento.textContent).toContain('Hogar');
     expect(elemento.textContent).toContain('10,00');
