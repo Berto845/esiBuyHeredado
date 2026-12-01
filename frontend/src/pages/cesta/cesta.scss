@@ -525,15 +525,21 @@ h1 {
 
 @media (max-width: 1023px) {
   .cesta-contenido {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .resumen {
+    grid-column: 1;
+    grid-row: auto;
     position: static;
   }
 }
 
 @media (max-width: 639px) {
+  .tienda-cabecera {
+    flex-wrap: wrap;
+  }
+
   .result-count {
     position: static;
     display: inline-block;
