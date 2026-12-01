@@ -349,14 +349,14 @@ public class ProductoService {
     public ProductoVendedorDetalleDto modificarProducto(ProductoModificarDto dto, String idVendedor,
             String idProducto) {
         Producto producto = buscarProductoPropio(idVendedor, idProducto);
-        int stockAnterior = producto.getStock();
+        boolean estabaALaVenta = estaALaVenta(producto);
         BigDecimal precioAnterior = producto.getPrecio();
 
         validarDescuentos(dto.descuento(), dto.descuentoPremium());
         Producto actualizado = ProductoMapper.actualizarDocumento(dto, producto);
         actualizado.actualizarDisponibilidadSegunStock();
         actualizado = productoRepository.save(actualizado);
-        if (stockAnterior <= 0 && actualizado.getStock() > 0 && actualizado.isDisponible()) {
+        if (!estabaALaVenta && estaALaVenta(actualizado)) {
             notificarFavoritos(actualizado, TipoAlerta.FAVORITO_DISPONIBLE, null);
         }
         if (precioAnterior != null && actualizado.getPrecio() != null
@@ -366,8 +366,16 @@ public class ProductoService {
         return ProductoMapper.aDetalleVendedor(actualizado, obtenerNombresCategorias(actualizado));
     }
 
+    /** Un producto está a la venta cuando está activo y le quedan existencias. */
+    private boolean estaALaVenta(Producto producto) {
+        return producto.isDisponible() && producto.getStock() > 0;
+    }
+
     /** Los errores de notificación no deben deshacer una modificación ya guardada. */
     private void notificarFavoritos(Producto producto, TipoAlerta tipo, BigDecimal precioAnterior) {
+        if (alertaProductoNuevoService == null) {
+            return;
+        }
         try {
             alertaProductoNuevoService.generarAlertasFavorito(producto, tipo, precioAnterior);
         } catch (RuntimeException excepcion) {
@@ -379,7 +387,8 @@ public class ProductoService {
      * Qué: Cambia la disponibilidad de un producto propio.
      * Para qué: Permitir al vendedor controlar su visibilidad.
      * Cómo: Busca el producto, impide activarlo sin stock y guarda el estado
-     * solicitado.
+     * solicitado. Si el producto no estaba a la venta y pasa a estarlo, avisa a los
+     * clientes que lo tienen en Favoritos.
      */
     public void cambiarDisponibilidad(String idVendedor, String idProducto, boolean disponible) {
         Producto producto = buscarProductoPropio(idVendedor, idProducto);
@@ -387,8 +396,12 @@ public class ProductoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "No se puede activar un producto sin stock");
         }
+        boolean estabaALaVenta = estaALaVenta(producto);
         producto.setDisponible(disponible);
         productoRepository.save(producto);
+        if (!estabaALaVenta && estaALaVenta(producto)) {
+            notificarFavoritos(producto, TipoAlerta.FAVORITO_DISPONIBLE, null);
+        }
     }
 
     /**

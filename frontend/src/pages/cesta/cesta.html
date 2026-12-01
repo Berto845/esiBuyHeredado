@@ -89,7 +89,7 @@
               @for (linea of tienda.lineas; track linea.productoId) {
                 <li class="linea">
                   @if (linea.imagen) {
-                    <img class="linea-imagen" [src]="linea.imagen" [alt]="linea.nombre" />
+                    <img class="linea-imagen" [src]="urlImagen(linea.imagen)" [alt]="linea.nombre" />
                   } @else {
                     <div class="linea-imagen linea-imagen-vacia" aria-hidden="true">Sin imagen</div>
                   }

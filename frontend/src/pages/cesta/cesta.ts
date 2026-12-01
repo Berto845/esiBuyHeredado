@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 
 import { PasosCompra } from '../../components/pasos-compra/pasos-compra';
+import { urlImagenProducto } from '../../services/comunes/api.config';
 import { CestaRespuesta, CestaService, CestaTienda, LineaCesta } from '../../services/tienda/cesta.service';
 import { EnlaceVolverComponent } from '../../components/enlace-volver/enlace-volver.component';
 
@@ -23,6 +24,8 @@ const CESTA_VACIA: CestaRespuesta = { tiendas: [], numeroArticulos: 0 };
 export class Cesta implements OnInit {
 
   private readonly cestaService = inject(CestaService);
+
+  readonly urlImagen = urlImagenProducto;
 
   cesta = signal<CestaRespuesta>(CESTA_VACIA);
   tiendaSeleccionadaId = signal<string | null>(null);

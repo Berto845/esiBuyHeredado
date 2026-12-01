@@ -18,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationUpdate;
@@ -27,12 +28,17 @@ import org.springframework.data.mongodb.core.query.UpdateDefinition;
 import com.mongodb.client.result.UpdateResult;
 
 import esibuy.tienda.model.Producto;
+import esibuy.tienda.model.TipoAlerta;
+import esibuy.tienda.service.AlertaProductoNuevoService;
 
 @ExtendWith(MockitoExtension.class)
 class ProductoStockRepositoryTest {
 
     @Mock
     private MongoTemplate mongoTemplate;
+
+    @Mock
+    private AlertaProductoNuevoService alertaService;
 
     @InjectMocks
     private ProductoStockRepository productoStockRepository;
@@ -103,5 +109,25 @@ class ProductoStockRepositoryTest {
         verify(mongoTemplate).updateFirst(any(Query.class), cambioCaptor.capture(), eq(Producto.class));
         assertEquals(4, ((Document) cambioCaptor.getValue().getUpdateObject().get("$inc")).get("stock"));
         assertFalse(cambioCaptor.getValue().getUpdateObject().containsKey("$set"));
+    }
+
+    @Test
+    void reponerDesdeStockCeroReactivaElProductoYNotificaAFavoritos() {
+        ObjectId productoId = new ObjectId();
+        Producto reactivado = new Producto();
+        reactivado.setId(productoId);
+        reactivado.setNombre("Teclado");
+        reactivado.setStock(4);
+        reactivado.setDisponible(true);
+        when(mongoTemplate.findAndModify(
+                any(Query.class),
+                any(UpdateDefinition.class),
+                any(FindAndModifyOptions.class),
+                eq(Producto.class)))
+                .thenReturn(reactivado);
+
+        productoStockRepository.reponer(productoId, 4);
+
+        verify(alertaService).generarAlertasFavorito(reactivado, TipoAlerta.FAVORITO_DISPONIBLE, null);
     }
 }

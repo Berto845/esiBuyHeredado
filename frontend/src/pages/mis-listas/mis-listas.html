@@ -58,7 +58,15 @@
             @if (productosGuardados()[productoId]; as resultado) {
               @if (resultado.estado === 'disponible') {
                 <div class="saved-product-icon">
-                  <span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
+                  @if (resultado.producto.imagen) {
+                    <img
+                      class="saved-product-image"
+                      [src]="urlImagen(resultado.producto.imagen)"
+                      [alt]="resultado.producto.nombre"
+                    />
+                  } @else {
+                    <span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
+                  }
                 </div>
                 <div class="saved-product-info">
                   <div class="saved-product-details">

@@ -92,7 +92,9 @@ public class ProductoStockRepository {
                 new Update().inc(CAMPO_STOCK, cantidad).set(CAMPO_DISPONIBLE, true),
                 org.springframework.data.mongodb.core.FindAndModifyOptions.options().returnNew(true), Producto.class);
         if (reactivado != null) {
-            notificarReposicion(reactivado);
+            if (reactivado.getStock() > 0 && reactivado.isDisponible()) {
+                notificarReposicion(reactivado);
+            }
             return;
         }
         Query consulta = Query.query(Criteria.where(CAMPO_ID).is(productoId));
