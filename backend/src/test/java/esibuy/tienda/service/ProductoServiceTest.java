@@ -466,6 +466,140 @@ class ProductoServiceTest {
     }
 
     @Test
+    @DisplayName("Reactivar desde la edición un producto desactivado con stock avisa a los favoritos")
+    void modificarProducto_reactivaProductoDesactivadoConStock_notificaFavoritos() {
+        ObjectId idVendedor = new ObjectId();
+        ObjectId idProducto = new ObjectId();
+        String idCategoria = new ObjectId().toHexString();
+        Producto producto = new Producto();
+        producto.setId(idProducto);
+        producto.setVendedorId(idVendedor);
+        producto.setPrecio(new BigDecimal("10.00"));
+        producto.setStock(5);
+        producto.setDisponible(false);
+        producto.setCategorias(List.of(new ObjectId(idCategoria)));
+        ProductoModificarDto dto = new ProductoModificarDto("Producto", null,
+                10.0, null, null, 5, true, null, List.of(idCategoria), false);
+        when(productoRepository.findByIdAndVendedorId(idProducto, idVendedor))
+                .thenReturn(Optional.of(producto));
+        when(productoRepository.save(any(Producto.class)))
+                .thenAnswer(invocacion -> invocacion.getArgument(0));
+        when(categoriaRepository.findAllById(List.of(idCategoria)))
+                .thenReturn(List.of(new Categoria("Hogar", "Productos para el hogar")));
+
+        productoService.modificarProducto(dto, idVendedor.toHexString(), idProducto.toHexString());
+
+        verify(alertaProductoNuevoService).generarAlertasFavorito(
+                producto, TipoAlerta.FAVORITO_DISPONIBLE, null);
+    }
+
+    @Test
+    @DisplayName("Editar un producto que ya estaba a la venta no genera aviso de disponibilidad")
+    void modificarProducto_productoYaALaVenta_noNotificaDisponibilidad() {
+        ObjectId idVendedor = new ObjectId();
+        ObjectId idProducto = new ObjectId();
+        String idCategoria = new ObjectId().toHexString();
+        Producto producto = new Producto();
+        producto.setId(idProducto);
+        producto.setVendedorId(idVendedor);
+        producto.setPrecio(new BigDecimal("10.00"));
+        producto.setStock(5);
+        producto.setDisponible(true);
+        producto.setCategorias(List.of(new ObjectId(idCategoria)));
+        ProductoModificarDto dto = new ProductoModificarDto("Producto", null,
+                10.0, null, null, 8, true, null, List.of(idCategoria), false);
+        when(productoRepository.findByIdAndVendedorId(idProducto, idVendedor))
+                .thenReturn(Optional.of(producto));
+        when(productoRepository.save(any(Producto.class)))
+                .thenAnswer(invocacion -> invocacion.getArgument(0));
+        when(categoriaRepository.findAllById(List.of(idCategoria)))
+                .thenReturn(List.of(new Categoria("Hogar", "Productos para el hogar")));
+
+        productoService.modificarProducto(dto, idVendedor.toHexString(), idProducto.toHexString());
+
+        verify(alertaProductoNuevoService, never()).generarAlertasFavorito(
+                any(Producto.class), eq(TipoAlerta.FAVORITO_DISPONIBLE), any());
+    }
+
+    @Test
+    @DisplayName("Reactivar con el botón de disponibilidad avisa a los favoritos")
+    void cambiarDisponibilidad_reactivaProductoConStock_notificaFavoritos() {
+        ObjectId idVendedor = new ObjectId();
+        Producto producto = productoConStock(idVendedor, 4, false);
+        when(productoRepository.findByIdAndVendedorId(producto.getId(), idVendedor))
+                .thenReturn(Optional.of(producto));
+        when(productoRepository.save(any(Producto.class)))
+                .thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        productoService.cambiarDisponibilidad(idVendedor.toHexString(), producto.getId().toHexString(), true);
+
+        assertThat(producto.isDisponible()).isTrue();
+        verify(alertaProductoNuevoService).generarAlertasFavorito(
+                producto, TipoAlerta.FAVORITO_DISPONIBLE, null);
+    }
+
+    @Test
+    @DisplayName("Desactivar con el botón de disponibilidad no avisa a los favoritos")
+    void cambiarDisponibilidad_desactivaProducto_noNotifica() {
+        ObjectId idVendedor = new ObjectId();
+        Producto producto = productoConStock(idVendedor, 4, true);
+        when(productoRepository.findByIdAndVendedorId(producto.getId(), idVendedor))
+                .thenReturn(Optional.of(producto));
+        when(productoRepository.save(any(Producto.class)))
+                .thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        productoService.cambiarDisponibilidad(idVendedor.toHexString(), producto.getId().toHexString(), false);
+
+        verify(alertaProductoNuevoService, never()).generarAlertasFavorito(
+                any(Producto.class), any(TipoAlerta.class), any());
+    }
+
+    @Test
+    @DisplayName("Activar un producto que ya estaba a la venta no vuelve a avisar")
+    void cambiarDisponibilidad_yaDisponible_noNotifica() {
+        ObjectId idVendedor = new ObjectId();
+        Producto producto = productoConStock(idVendedor, 4, true);
+        when(productoRepository.findByIdAndVendedorId(producto.getId(), idVendedor))
+                .thenReturn(Optional.of(producto));
+        when(productoRepository.save(any(Producto.class)))
+                .thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        productoService.cambiarDisponibilidad(idVendedor.toHexString(), producto.getId().toHexString(), true);
+
+        verify(alertaProductoNuevoService, never()).generarAlertasFavorito(
+                any(Producto.class), any(TipoAlerta.class), any());
+    }
+
+    @Test
+    @DisplayName("Un fallo al generar el aviso no deshace la reactivación")
+    void cambiarDisponibilidad_falloAlNotificar_mantieneElCambio() {
+        ObjectId idVendedor = new ObjectId();
+        Producto producto = productoConStock(idVendedor, 4, false);
+        when(productoRepository.findByIdAndVendedorId(producto.getId(), idVendedor))
+                .thenReturn(Optional.of(producto));
+        when(productoRepository.save(any(Producto.class)))
+                .thenAnswer(invocacion -> invocacion.getArgument(0));
+        doThrow(new IllegalStateException("fallo"))
+                .when(alertaProductoNuevoService).generarAlertasFavorito(any(), any(), any());
+
+        productoService.cambiarDisponibilidad(idVendedor.toHexString(), producto.getId().toHexString(), true);
+
+        assertThat(producto.isDisponible()).isTrue();
+        verify(productoRepository).save(producto);
+    }
+
+    private Producto productoConStock(ObjectId idVendedor, int stock, boolean disponible) {
+        Producto producto = new Producto();
+        producto.setId(new ObjectId());
+        producto.setVendedorId(idVendedor);
+        producto.setNombre("Producto favorito");
+        producto.setPrecio(new BigDecimal("10.00"));
+        producto.setStock(stock);
+        producto.setDisponible(disponible);
+        return producto;
+    }
+
+    @Test
     @DisplayName("El vendedor no puede modificar un producto ajeno")
     void modificarProducto_productoAjeno_lanzaRecursoNoEncontrado() {
         ObjectId idVendedor = new ObjectId();

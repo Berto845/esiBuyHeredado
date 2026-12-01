@@ -349,14 +349,16 @@ public class ProductoService {
     public ProductoVendedorDetalleDto modificarProducto(ProductoModificarDto dto, String idVendedor,
             String idProducto) {
         Producto producto = buscarProductoPropio(idVendedor, idProducto);
-        boolean estabaDisponible = estaDisponibleParaVenta(producto);
+        boolean estabaALaVenta = estaALaVenta(producto);
         BigDecimal precioAnterior = producto.getPrecio();
 
         validarDescuentos(dto.descuento(), dto.descuentoPremium());
         Producto actualizado = ProductoMapper.actualizarDocumento(dto, producto);
         actualizado.actualizarDisponibilidadSegunStock();
         actualizado = productoRepository.save(actualizado);
-        notificarSiVuelveADisponible(estabaDisponible, actualizado);
+        if (!estabaALaVenta && estaALaVenta(actualizado)) {
+            notificarFavoritos(actualizado, TipoAlerta.FAVORITO_DISPONIBLE, null);
+        }
         if (precioAnterior != null && actualizado.getPrecio() != null
                 && actualizado.getPrecio().compareTo(precioAnterior) < 0) {
             notificarFavoritos(actualizado, TipoAlerta.FAVORITO_PRECIO_BAJA, precioAnterior);
@@ -364,14 +366,9 @@ public class ProductoService {
         return ProductoMapper.aDetalleVendedor(actualizado, obtenerNombresCategorias(actualizado));
     }
 
-    private static boolean estaDisponibleParaVenta(Producto producto) {
+    /** Un producto está a la venta cuando está activo y le quedan existencias. */
+    private boolean estaALaVenta(Producto producto) {
         return producto.isDisponible() && producto.getStock() > 0;
-    }
-
-    private void notificarSiVuelveADisponible(boolean estabaDisponible, Producto productoActual) {
-        if (!estabaDisponible && estaDisponibleParaVenta(productoActual)) {
-            notificarFavoritos(productoActual, TipoAlerta.FAVORITO_DISPONIBLE, null);
-        }
     }
 
     /** Los errores de notificación no deben deshacer una modificación ya guardada. */
@@ -390,7 +387,8 @@ public class ProductoService {
      * Qué: Cambia la disponibilidad de un producto propio.
      * Para qué: Permitir al vendedor controlar su visibilidad.
      * Cómo: Busca el producto, impide activarlo sin stock y guarda el estado
-     * solicitado.
+     * solicitado. Si el producto no estaba a la venta y pasa a estarlo, avisa a los
+     * clientes que lo tienen en Favoritos.
      */
     public void cambiarDisponibilidad(String idVendedor, String idProducto, boolean disponible) {
         Producto producto = buscarProductoPropio(idVendedor, idProducto);
@@ -398,10 +396,12 @@ public class ProductoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "No se puede activar un producto sin stock");
         }
-        boolean estabaDisponible = estaDisponibleParaVenta(producto);
+        boolean estabaALaVenta = estaALaVenta(producto);
         producto.setDisponible(disponible);
-        Producto guardado = productoRepository.save(producto);
-        notificarSiVuelveADisponible(estabaDisponible, guardado != null ? guardado : producto);
+        productoRepository.save(producto);
+        if (!estabaALaVenta && estaALaVenta(producto)) {
+            notificarFavoritos(producto, TipoAlerta.FAVORITO_DISPONIBLE, null);
+        }
     }
 
     /**
