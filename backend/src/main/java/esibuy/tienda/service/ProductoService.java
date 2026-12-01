@@ -349,16 +349,14 @@ public class ProductoService {
     public ProductoVendedorDetalleDto modificarProducto(ProductoModificarDto dto, String idVendedor,
             String idProducto) {
         Producto producto = buscarProductoPropio(idVendedor, idProducto);
-        int stockAnterior = producto.getStock();
+        boolean estabaDisponible = estaDisponibleParaVenta(producto);
         BigDecimal precioAnterior = producto.getPrecio();
 
         validarDescuentos(dto.descuento(), dto.descuentoPremium());
         Producto actualizado = ProductoMapper.actualizarDocumento(dto, producto);
         actualizado.actualizarDisponibilidadSegunStock();
         actualizado = productoRepository.save(actualizado);
-        if (stockAnterior <= 0 && actualizado.getStock() > 0 && actualizado.isDisponible()) {
-            notificarFavoritos(actualizado, TipoAlerta.FAVORITO_DISPONIBLE, null);
-        }
+        notificarSiVuelveADisponible(estabaDisponible, actualizado);
         if (precioAnterior != null && actualizado.getPrecio() != null
                 && actualizado.getPrecio().compareTo(precioAnterior) < 0) {
             notificarFavoritos(actualizado, TipoAlerta.FAVORITO_PRECIO_BAJA, precioAnterior);
@@ -366,8 +364,21 @@ public class ProductoService {
         return ProductoMapper.aDetalleVendedor(actualizado, obtenerNombresCategorias(actualizado));
     }
 
+    private static boolean estaDisponibleParaVenta(Producto producto) {
+        return producto.isDisponible() && producto.getStock() > 0;
+    }
+
+    private void notificarSiVuelveADisponible(boolean estabaDisponible, Producto productoActual) {
+        if (!estabaDisponible && estaDisponibleParaVenta(productoActual)) {
+            notificarFavoritos(productoActual, TipoAlerta.FAVORITO_DISPONIBLE, null);
+        }
+    }
+
     /** Los errores de notificación no deben deshacer una modificación ya guardada. */
     private void notificarFavoritos(Producto producto, TipoAlerta tipo, BigDecimal precioAnterior) {
+        if (alertaProductoNuevoService == null) {
+            return;
+        }
         try {
             alertaProductoNuevoService.generarAlertasFavorito(producto, tipo, precioAnterior);
         } catch (RuntimeException excepcion) {
@@ -387,8 +398,10 @@ public class ProductoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "No se puede activar un producto sin stock");
         }
+        boolean estabaDisponible = estaDisponibleParaVenta(producto);
         producto.setDisponible(disponible);
-        productoRepository.save(producto);
+        Producto guardado = productoRepository.save(producto);
+        notificarSiVuelveADisponible(estabaDisponible, guardado != null ? guardado : producto);
     }
 
     /**
